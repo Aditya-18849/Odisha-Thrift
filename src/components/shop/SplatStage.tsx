@@ -5,7 +5,7 @@ import * as THREE from "three";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { SparkRenderer, SplatMesh } from "@sparkjsdev/spark";
 import { LOOKS } from "@/lib/looks";
-import { spinState, useShop } from "@/lib/shop";
+import { AUTO_ROTATE_MS, spinState, stageClock, useShop, wakeStage } from "@/lib/shop";
 import { eio, eo, lerp, seg } from "@/lib/motion";
 
 const FOV = 30;
@@ -22,12 +22,13 @@ export default function SplatStage(props: StageProps) {
   return (
     <Canvas
       className="ot3-canvas"
-      frameloop={props.active ? "always" : "never"}
-      dpr={props.mobile ? [1, 1.5] : [1, 2]}
+      frameloop={props.active ? "demand" : "never"}
+      dpr={props.mobile ? [1, 1.25] : [1, 1.75]}
       gl={{ antialias: false, alpha: true, powerPreference: "high-performance" }}
       camera={{ fov: FOV, position: [0, 1, 4.6], near: 0.05, far: 40 }}
     >
       <Spark />
+      <Driver />
       <Rig mobile={props.mobile} />
       <Floor />
       {LOOKS.map((l, i) => (
@@ -49,6 +50,24 @@ function Spark() {
   return null;
 }
 
+/* Keeps frames coming only while stageClock says something is moving. */
+function Driver() {
+  const invalidate = useThree((s) => s.invalidate);
+  useEffect(() => {
+    stageClock.invalidate = invalidate;
+    wakeStage(3000);
+    const unsub = useShop.subscribe(() => wakeStage(2500));
+    return () => {
+      unsub();
+      stageClock.invalidate = null;
+    };
+  }, [invalidate]);
+  useFrame(() => {
+    if (performance.now() < stageClock.until) invalidate();
+  });
+  return null;
+}
+
 /* Camera: frame the whole figure (and its neighbours on wide screens), or one piece close up. */
 function Rig({ mobile }: { mobile: boolean }) {
   const { camera, size } = useThree();
@@ -58,7 +77,8 @@ function Rig({ mobile }: { mobile: boolean }) {
   const target = useRef(new THREE.Vector3(0, 0.95, 0));
   const pos = useRef(new THREE.Vector3(0, 1, 4.6));
 
-  useFrame((_, dt) => {
+  useFrame((_, rawDt) => {
+    const dt = Math.min(rawDt, 1 / 20); // after a pause, don't jump
     const aspect = size.width / size.height;
     const piece = view === "piece" ? LOOKS[lookIndex].pieces.find((p) => p.id === pieceId) : undefined;
     let ty: number, tx: number, d: number;
@@ -76,6 +96,7 @@ function Rig({ mobile }: { mobile: boolean }) {
     }
     target.current.lerp(new THREE.Vector3(tx, ty, 0), 1 - Math.exp(-dt * 4));
     pos.current.lerp(new THREE.Vector3(tx, ty + (piece ? 0.05 : 0.08), d), 1 - Math.exp(-dt * 4));
+    if (pos.current.distanceToSquared(new THREE.Vector3(tx, ty + (piece ? 0.05 : 0.08), d)) > 1e-6) wakeStage(400);
     camera.position.copy(pos.current);
     camera.lookAt(target.current);
   });
@@ -120,7 +141,8 @@ function LookScan({ index, url, mobile, reducedMotion, onProgress }: StageProps 
   if (isActive && !load) setLoad(true);
   useEffect(() => {
     if (load) return;
-    const t = setTimeout(() => setLoad(true), mobile ? 2500 : 900);
+    // on phones the other looks are hidden, so fetch them late to save data and memory
+    const t = setTimeout(() => setLoad(true), mobile ? 8000 : 900);
     return () => clearTimeout(t);
   }, [load, mobile]);
 
@@ -153,13 +175,15 @@ function LookScan({ index, url, mobile, reducedMotion, onProgress }: StageProps 
       if (!alive) return;
       ready.current = true;
       readyAt.current = performance.now();
+      wakeStage(4000);
     });
     return () => {
       alive = false;
     };
   }, [mesh]);
 
-  useFrame((state, dt) => {
+  useFrame((state, rawDt) => {
+    const dt = Math.min(rawDt, 1 / 20);
     const g = group.current;
     const mesh = meshRef.current;
     if (!g || !mesh) return;
@@ -196,19 +220,27 @@ function LookScan({ index, url, mobile, reducedMotion, onProgress }: StageProps 
 
     const targetOpacity = !ready.current || hide ? 0 : (isActive ? 1 : 0.07) * (1 - ease) ** 3 * introOpacity;
     mesh.opacity += (targetOpacity - mesh.opacity) * (p < 1 || intro < 1 ? 1 : k);
+    const settling =
+      (revealAt !== null && ready.current && intro < 1) || p < 1 ||
+      Math.abs(tx - g.position.x) > 1e-3 || Math.abs(targetOpacity - mesh.opacity) > 2e-3;
+    if (settling) wakeStage(400);
     g.visible = mesh.opacity > 0.01;
 
     // rotation: user spin on the active look, idle sway otherwise
     const sp = spinState;
     if (isActive) {
-      const idle = performance.now() - sp.lastInput > 2500;
+      const now = performance.now();
+      const idle = now - sp.lastInput > 2500;
+      const turntable = idle && !reducedMotion && view === "looks" && now - Math.max(sp.lastInput, sp.wokeAt) < AUTO_ROTATE_MS;
       sp.velocity *= Math.exp(-dt * 3);
       sp.angle += sp.velocity * dt;
-      if (idle && !reducedMotion && view === "looks") sp.angle += dt * 0.25;
+      if (turntable) sp.angle += dt * 0.25;
+      if (turntable || Math.abs(sp.velocity) > 0.01) wakeStage(300);
       g.rotation.y = sp.angle - (1 - introMove) * 0.9; // turns to face you as it appears
     } else {
       const want = -offset * 0.45 + (reducedMotion ? 0 : Math.sin(state.clock.elapsedTime * 0.4 + index) * 0.15);
       g.rotation.y += (want - g.rotation.y) * k;
+      if (Math.abs(want - g.rotation.y) > 1e-3 && g.visible) wakeStage(300);
     }
   });
 

@@ -20,7 +20,7 @@ export default function TiltCard({ children, href, label }: { children: React.Re
     ref.current?.style.setProperty("--ry", "0deg");
   };
   return (
-    <a ref={ref} className="ot-drop" href={href} target="_blank" rel="noopener" aria-label={label} onPointerMove={move} onPointerLeave={leave}>
+    <a ref={ref} className="ot-drop" href={href} target="_blank" rel="noopener" title={label} onPointerMove={move} onPointerLeave={leave}>
       {children}
     </a>
   );

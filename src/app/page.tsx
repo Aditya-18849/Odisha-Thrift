@@ -4,6 +4,28 @@ import PiecesGrid from "@/components/shop/PiecesGrid";
 import TiltCard from "@/components/TiltCard";
 import { BRAND, DROPS } from "@/lib/catalog";
 import { ALL_PIECES, SCAN_CREDIT, formatPrice } from "@/lib/looks";
+import { SITE_URL } from "@/lib/site";
+
+const STORE_LD = {
+  "@context": "https://schema.org",
+  "@type": "ClothingStore",
+  name: BRAND.name,
+  url: SITE_URL,
+  image: `${SITE_URL}/ig/r07.jpg`,
+  logo: `${SITE_URL}/ig/logo.jpg`,
+  telephone: BRAND.phone,
+  priceRange: "₹99 - ₹499",
+  address: {
+    "@type": "PostalAddress",
+    streetAddress: "Hemkapada Chhak, near HDFC Bank, Sunhat",
+    addressLocality: "Balasore",
+    addressRegion: "Odisha",
+    postalCode: "756002",
+    addressCountry: "IN",
+  },
+  hasMap: BRAND.maps,
+  sameAs: [BRAND.instagram],
+};
 
 const TICKER = ["Baggy", "Bootcut", "Surplus", "Thrifted", "Retail", "Wholesale", "Online delivery", "Balasore"];
 
@@ -12,6 +34,7 @@ export default function Home() {
     <>
       <a className="ot-skip" href="#main">Skip to content</a>
 
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(STORE_LD).replace(/</g, "\\u003c") }} />
       <ShopApp />
 
       <main id="main">

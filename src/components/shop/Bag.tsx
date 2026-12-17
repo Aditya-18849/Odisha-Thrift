@@ -97,11 +97,22 @@ export function BagDrawer({ mounted }: { mounted: boolean }) {
       `\nTotal: ${formatPrice(total)}\n\nName:\nDelivery address & PIN:\n`,
   );
 
+  const closeBtn = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (!bagOpen) return;
+    const back = document.activeElement as HTMLElement | null;
+    closeBtn.current?.focus();
+    document.body.style.overflow = "hidden"; // no page scroll behind the sheet on phones
+    const restore = () => {
+      document.body.style.overflow = "";
+      back?.focus?.();
+    };
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && setBagOpen(false);
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      restore();
+    };
   }, [bagOpen, setBagOpen]);
 
   return (
@@ -110,7 +121,7 @@ export function BagDrawer({ mounted }: { mounted: boolean }) {
       <div className="ot3-drawer-sheet" role="dialog" aria-modal="true" aria-label="Your bag">
         <div className="ot3-drawer-head">
           <h2>Your bag</h2>
-          <button onClick={() => setBagOpen(false)} aria-label="Close bag" tabIndex={bagOpen ? 0 : -1}>✕</button>
+          <button ref={closeBtn} onClick={() => setBagOpen(false)} aria-label="Close bag" tabIndex={bagOpen ? 0 : -1}>✕</button>
         </div>
         {items.length === 0 ? (
           <p className="ot3-empty">Nothing here yet. Tap a model in the 3D view to drop it in your bag.</p>

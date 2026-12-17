@@ -12,7 +12,6 @@ export default function PiecesGrid() {
           <a
             href="#top"
             onClick={() => openPiece(p.lookIndex, p.id)}
-            aria-label={`${p.name}, ${formatPrice(p.price)}. View in 3D`}
           >
             <span className="ot3-grid-swatch" style={{ background: p.swatch }}>
               <span>{p.kind}</span>

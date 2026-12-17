@@ -250,7 +250,7 @@ button { font: inherit; color: inherit; cursor: pointer; background: none; borde
 .ot-facts dd a { color: var(--mustard); }
 
 .ot-footer { margin-top: clamp(80px, 10vw, 140px); padding: 0 clamp(16px, 3vw, 36px) 28px; border-top: 1px solid var(--line); overflow: hidden; }
-.ot-footer-big { font-family: var(--display); text-transform: uppercase; font-size: clamp(60px, 18.6vw, 340px); line-height: .9; color: var(--teal); white-space: nowrap; letter-spacing: -.01em; margin-top: 10px; }
+.ot-footer-big { font-family: var(--display); text-transform: uppercase; font-size: clamp(60px, 18.6vw, 340px); line-height: .9; color: #22716b; white-space: nowrap; letter-spacing: -.01em; margin-top: 10px; }
 .ot-footer-row { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; font-size: 13px; color: var(--cream-dim); font-family: var(--mono); }
 
 /* ------------------------------------------------------------- responsive */
@@ -286,7 +286,7 @@ button { font: inherit; color: inherit; cursor: pointer; background: none; borde
 /* ======================================================================
    3D LOOKS APP (reel-style): light studio, teal + burnt-orange accents
    ====================================================================== */
-:root { --paper: #f1e9da; --paper-2: #e7dcc7; --ink3: #17211f; --muted3: #6c6457; }
+:root { --paper: #f1e9da; --paper-2: #e7dcc7; --ink3: #17211f; --muted3: #5a5246; --orange-ink: #a8481a; }
 
 .ot3-header {
   position: sticky; top: 0; z-index: 60; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center;
@@ -297,7 +297,7 @@ button { font: inherit; color: inherit; cursor: pointer; background: none; borde
 .ot3-brand b { color: var(--orange); }
 .ot3-brand img { border-radius: 50%; }
 .ot3-tabs { display: flex; gap: 6px; background: rgba(23,33,31,.06); padding: 4px; border-radius: 999px; }
-.ot3-tabs a { padding: 7px 14px; border-radius: 999px; text-decoration: none; font-size: 14px; font-weight: 600; color: var(--muted3); }
+.ot3-tabs a { padding: 7px 14px; border-radius: 999px; text-decoration: none; font-size: 14px; font-weight: 600; color: #433c32; }
 .ot3-tabs a[aria-current="page"], .ot3-tabs a:hover { background: #fff; color: var(--ink3); box-shadow: 0 1px 3px rgba(0,0,0,.08); }
 .ot3-bag-btn { justify-self: end; position: relative; width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; color: var(--ink3); background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.1); }
 .ot3-badge { position: absolute; top: -3px; right: -3px; min-width: 19px; height: 19px; padding: 0 5px; border-radius: 999px; background: var(--orange); color: #fff; font-size: 11px; font-weight: 700; display: grid; place-items: center; }
@@ -336,19 +336,19 @@ button { font: inherit; color: inherit; cursor: pointer; background: none; borde
   box-shadow: 0 2px 10px rgba(0,0,0,.08); transition: transform .2s;
 }
 .ot3-carousel-ctl button:hover, .ot3-piecebar button:hover { transform: scale(1.08); }
-.ot3-count { font-family: var(--mono); font-size: 13px; color: var(--muted3); }
+.ot3-count { font-family: var(--mono); font-size: 13px; color: var(--muted3); white-space: nowrap; }
 .ot3-count b { color: var(--ink3); }
 .ot3-piecebar { position: absolute; top: 14px; left: 14px; right: 14px; display: grid; grid-template-columns: auto auto 1fr auto; gap: 8px; }
 .ot3-hint { position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%); font-size: 13px; color: var(--muted3); background: rgba(255,255,255,.75); padding: 8px 14px; border-radius: 999px; white-space: nowrap; pointer-events: none; }
 .ot3-hint.is-warn { color: #fff; background: var(--orange); }
 .ot3-rotate { position: absolute; top: 18px; right: 18px; font-family: var(--mono); font-size: 11px; color: var(--muted3); pointer-events: none; }
 .is-piece .ot3-rotate { top: 70px; }
-.ot3-credit { position: absolute; left: 14px; bottom: 8px; font-size: 10px; color: var(--muted3); opacity: .8; }
+.ot3-credit { position: absolute; left: 10px; bottom: 4px; display: inline-flex; align-items: center; min-height: 24px; padding: 0 4px; font-size: 10px; color: var(--muted3); }
 
 .ot3-panel { background: #fbf7ef; border-left: 1px solid rgba(23,33,31,.08); padding: clamp(20px, 3vw, 34px); display: flex; flex-direction: column; justify-content: center; }
 .ot3-look, .ot3-piece { animation: ot3-in .45s ease both; }
 @keyframes ot3-in { from { opacity: 0; transform: translateY(10px); } }
-.ot3-eyebrow { font-family: var(--mono); font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--orange); }
+.ot3-eyebrow { font-family: var(--mono); font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--orange-ink); }
 .ot3-panel h2 { font-family: var(--display); font-weight: 400; font-size: clamp(34px, 3.4vw, 48px); line-height: 1; margin: 8px 0 10px; text-transform: uppercase; }
 .ot3-blurb { color: var(--muted3); line-height: 1.5; font-size: 15px; }
 .ot3-sub { margin: 22px 0 8px; font-family: var(--mono); font-size: 11px; text-transform: uppercase; letter-spacing: .1em; color: var(--muted3); }
@@ -497,4 +497,33 @@ button { font: inherit; color: inherit; cursor: pointer; background: none; borde
   .ot3-arch { transition: none; }
   .ot3-loading-fig { animation: none; }
   .ot3-look, .ot3-piece { animation: none; }
+}
+
+/* ---------------------------------------------------------------- mobile hardening */
+.ot3-header { padding-top: max(10px, env(safe-area-inset-top)); padding-left: max(14px, env(safe-area-inset-left)); padding-right: max(14px, env(safe-area-inset-right)); }
+.ot3-drawer-sheet { padding-bottom: max(22px, env(safe-area-inset-bottom)); overscroll-behavior: contain; }
+.ot3-stage { -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.ot3-sizes button, .ot3-carousel-ctl button, .ot3-piecebar button { touch-action: manipulation; }
+.ot-footer, .ot3-intro { padding-bottom: max(24px, env(safe-area-inset-bottom)); }
+
+@media (max-width: 900px) {
+  .ot3-stage { height: 64vh; height: 64svh; }
+}
+/* phones turned sideways: stage and panel side by side, fit the short screen */
+@media (max-height: 520px) and (orientation: landscape) and (min-width: 560px) {
+  .ot3-header { padding-top: 6px; padding-bottom: 6px; }
+  .ot3-app { grid-template-columns: minmax(0, 1fr) minmax(260px, 340px); min-height: 0; height: calc(100svh - 54px); }
+  .ot3-stage { height: auto; min-height: 0; }
+  .ot3-panel { overflow-y: auto; justify-content: flex-start; padding: 14px 18px; border-top: 0; border-left: 1px solid rgba(23,33,31,.08); }
+  .ot3-panel h2 { font-size: 28px; }
+  .ot3-rotate { display: none; }
+}
+/* small phones (iPhone SE, older Androids) */
+@media (max-width: 380px) {
+  .ot3-tabs a { padding: 7px 10px; font-size: 13px; }
+  .ot3-panel { padding: 18px 14px; }
+  .ot3-sizes button { min-width: 44px; padding: 0 8px; }
+  .ot3-pieces button, .ot3-bag-list li { gap: 8px; padding: 9px 10px; }
+  .ot3-hint { font-size: 12px; }
+  .ot3-carousel-ctl { gap: 10px; }
 }

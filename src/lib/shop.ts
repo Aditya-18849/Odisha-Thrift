@@ -69,4 +69,13 @@ export const useShop = create<ShopState>()(
 );
 
 /** Rotation of the active look. Written by pointer handlers, read every frame by the 3D stage. */
-export const spinState = { angle: 0, velocity: 0, lastInput: -1e9 };
+export const spinState = { angle: 0, velocity: 0, lastInput: -1e9, wokeAt: 0 };
+
+/** The 3D view only draws while something moves. Anything that starts motion calls wakeStage(). */
+export const stageClock = { until: 0, invalidate: null as null | (() => void) };
+export function wakeStage(ms = 1500) {
+  stageClock.until = Math.max(stageClock.until, performance.now() + ms);
+  stageClock.invalidate?.();
+}
+/** the idle turntable runs this long after the last interaction, then the model rests */
+export const AUTO_ROTATE_MS = 20000;

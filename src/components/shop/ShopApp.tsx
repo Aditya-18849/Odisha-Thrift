@@ -5,7 +5,8 @@ import Image from "next/image";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { BRAND } from "@/lib/catalog";
 import { LOOKS, SCAN_CREDIT, formatPrice } from "@/lib/looks";
-import { spinState, useShop } from "@/lib/shop";
+import { spinState, useShop, wakeStage } from "@/lib/shop";
+import { useShallow } from "zustand/react/shallow";
 import { BagDrawer, BagFly, BagIcon } from "./Bag";
 import Splash from "./Splash";
 
@@ -37,17 +38,26 @@ function useMedia(q: string) {
 }
 
 export default function ShopApp() {
-  const shop = useShop();
+  // subscribe only to what this component shows (not to every store change)
+  const shop = useShop(
+    useShallow((s) => ({
+      view: s.view, lookIndex: s.lookIndex, pieceId: s.pieceId, size: s.size, bag: s.bag,
+      add: s.add, setSize: s.setSize, openPiece: s.openPiece, closePiece: s.closePiece,
+      step: s.step, stepPiece: s.stepPiece, setBagOpen: s.setBagOpen,
+    })),
+  );
   const { view, lookIndex, pieceId } = shop;
   const look = LOOKS[lookIndex];
   const lit = useShop((s) => s.revealAt !== null);
   const piece = look.pieces.find((p) => p.id === pieceId);
-  const mobile = useMedia("(max-width: 800px)");
+  // phones in portrait, and phones turned sideways (short + touch)
+  const mobile = useMedia("(max-width: 800px), (max-height: 520px) and (orientation: landscape)");
   const reducedMotion = useMedia("(prefers-reduced-motion: reduce)");
   const mounted = useSyncExternalStore(noopSubscribe, () => true, () => false);
   const webgl = useSyncExternalStore(noopSubscribe, hasWebgl, () => true);
   const [progress, setProgress] = useState<Record<number, number>>({});
   const [onScreen, setOnScreen] = useState(true);
+  const [start3d, setStart3d] = useState(false);
   const [needSize, setNeedSize] = useState(false);
   const stageRef = useRef<HTMLDivElement>(null);
   const drag = useRef<{ x: number; y: number; t: number; lastX: number; lastT: number; moved: boolean } | null>(null);
@@ -60,12 +70,35 @@ export default function ShopApp() {
     return () => io.disconnect();
   }, []);
 
+  // start the 3D engine once the page has painted and the main thread is free
+  useEffect(() => {
+    const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number };
+    if (w.requestIdleCallback) {
+      const id = w.requestIdleCallback(() => setStart3d(true), { timeout: 1200 });
+      return () => window.cancelIdleCallback?.(id);
+    }
+    const t = setTimeout(() => setStart3d(true), 300);
+    return () => clearTimeout(t);
+  }, []);
+
   // a new look faces the camera
   useEffect(() => {
-    Object.assign(spinState, { angle: 0, velocity: 0, lastInput: -1e9 });
+    Object.assign(spinState, { angle: 0, velocity: 0, lastInput: -1e9, wokeAt: performance.now() });
+    wakeStage(2500);
   }, [lookIndex]);
 
-  const onProgress = useCallback((i: number, p: number) => setProgress((s) => (s[i] === p ? s : { ...s, [i]: p })), []);
+  // coming back on screen: wake the stage and give the turntable another go
+  useEffect(() => {
+    if (!onScreen) return;
+    spinState.wokeAt = performance.now();
+    wakeStage(1500);
+  }, [onScreen]);
+
+  // progress arrives in many small events; only re-render in 5% steps
+  const onProgress = useCallback((i: number, raw: number) => {
+    const p = raw >= 1 || raw < 0 ? raw : Math.floor(raw * 20) / 20;
+    setProgress((s) => (s[i] === p ? s : { ...s, [i]: p }));
+  }, []);
   const activeProgress = progress[lookIndex] ?? 0;
 
   const size = piece ? shop.size[piece.id] : undefined;
@@ -95,6 +128,7 @@ export default function ShopApp() {
       spinState.angle += dx * 0.011;
       spinState.velocity = (dx * 0.011) / Math.max(0.008, (now - d.lastT) / 1000);
       spinState.lastInput = now;
+      wakeStage(1500);
     }
     d.lastX = e.clientX;
     d.lastT = now;
@@ -102,7 +136,15 @@ export default function ShopApp() {
   const onPointerUp = (e: React.PointerEvent) => {
     const d = drag.current;
     drag.current = null;
-    if (!d || d.moved || performance.now() - d.t > 400 || Math.abs(e.clientY - d.y) > 10) return;
+    if (!d) return;
+    // on touch screens a quick sideways flick changes the look (slow drags still rotate)
+    const dx = e.clientX - d.x;
+    const dt = performance.now() - d.t;
+    if (e.pointerType !== "mouse" && view === "looks" && dt < 320 && Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(e.clientY - d.y) * 1.5) {
+      shop.step(dx < 0 ? 1 : -1);
+      return;
+    }
+    if (d.moved || performance.now() - d.t > 400 || Math.abs(e.clientY - d.y) > 10) return;
     if (view === "piece") addCurrent();
     else shop.openPiece(lookIndex, look.pieces[0].id);
   };
@@ -153,6 +195,7 @@ export default function ShopApp() {
         >
           <div className="ot3-arch" aria-hidden />
           {webgl ? (
+            start3d &&
             <SplatStage mobile={mobile} reducedMotion={reducedMotion} active={onScreen} onProgress={onProgress} />
           ) : (
             <p className="ot3-nowebgl">Your browser can&rsquo;t show 3D. Scroll down for photos of our latest drops.</p>
