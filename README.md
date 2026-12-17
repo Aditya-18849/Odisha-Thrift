@@ -1,36 +1,43 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Odisha Thrift: 3D streetwear shop
 
-## Getting Started
+A shop app in the style of 3D-scan fashion stores: real people scanned as Gaussian splats, spun in the browser,
+tapped into a bag, and ordered over WhatsApp. Next.js 16 + React Three Fiber + Spark (`@sparkjsdev/spark`).
 
-First, run the development server:
-
-```bash
+```
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## What's in it
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+- **Curtain splash** (`components/shop/Splash.tsx`): parts once the first scan has loaded (shown once per visit).
+- **Looks carousel** (`components/shop/SplatStage.tsx`): the active scan sits in a spotlight arch, the others fade behind it.
+  Drag to rotate, arrows or left/right keys to change look. Loads the active scan first, the rest after.
+- **Piece view**: the camera frames one item; pick a size and tap the model (or "Add to bag"). An Odisha Thrift paper
+  bag catches it and flies to the header (`components/shop/Bag.tsx`).
+- **Bag**: saved in the browser; "Send order on WhatsApp" opens a chat to +91 81178 21815 with items, sizes and total.
+- **Pieces grid**, drops (reel thumbnails), retail/wholesale, how to order, visit: plain HTML for search engines.
+- Looks, pieces, prices and sizes all live in `src/lib/looks.ts`.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Replacing the demo scans (do this before launch)
 
-## Learn More
+The three scans in `public/scans/` are **demo captures by Christoph Schindelar (CC BY 4.0)**, from
+[willeastcott/splat-fashion](https://github.com/willeastcott/splat-fashion). They are labelled "Demo scan" on the site and
+credited in the footer. Swap them for the shop's own:
 
-To learn more about Next.js, take a look at the following resources:
+1. Dress a person or mannequin in a look and stand them on a plain floor in even light.
+2. Walk two slow circles around them (chest height, then lower) with **Scaniverse** (free), Polycam or KIRI Engine.
+3. Crop to the figure and export **.spz** (or .ply), under ~8 MB. Upright, feet at the origin, about 1.7-1.9 m tall.
+4. Convert a `.ply` with `node scripts/ply-to-spz.mjs` (edit the file list at the top).
+5. Put it in `public/scans/`, point the look's `scan` at it in `src/lib/looks.ts`, remove `demo: true`, and update the
+   pieces, prices and each piece's `focus` (height on the figure in metres + how much to show).
+6. Once no demo scans remain, remove the footer credit (`SCAN_CREDIT` in `page.tsx`).
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+`scripts/pack-to-ply.mjs` only unpacks the demo files; `scan-src/` (git-ignored) holds their raw sources.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## To confirm with the owner before launch
 
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- **Phone number:** the reels show 81178 21815, but the storefront sign shows 70779 48158. The site uses 81178 21815.
+- Prices are labelled "seen on recent reels". Confirm current prices, sizes and stock.
+- Exact shop address and map pin, opening hours, wholesale minimums, delivery areas, COD and returns.
+- Set `metadataBase` in `src/app/layout.tsx` once the domain is known.
