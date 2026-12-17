@@ -5,7 +5,7 @@ import * as THREE from "three";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { SparkRenderer, SplatMesh } from "@sparkjsdev/spark";
 import { LOOKS } from "@/lib/looks";
-import { AUTO_ROTATE_MS, spinState, stageClock, useShop, wakeStage } from "@/lib/shop";
+import { spinState, stageClock, useShop, wakeStage } from "@/lib/shop";
 import { eio, eo, lerp, seg } from "@/lib/motion";
 
 const FOV = 30;
@@ -231,7 +231,8 @@ function LookScan({ index, url, mobile, reducedMotion, onProgress }: StageProps 
     if (isActive) {
       const now = performance.now();
       const idle = now - sp.lastInput > 2500;
-      const turntable = idle && !reducedMotion && view === "looks" && now - Math.max(sp.lastInput, sp.wokeAt) < AUTO_ROTATE_MS;
+      // the turntable never stops (it pauses only while the user is dragging, or with reduced motion)
+      const turntable = idle && !reducedMotion;
       sp.velocity *= Math.exp(-dt * 3);
       sp.angle += sp.velocity * dt;
       if (turntable) sp.angle += dt * 0.25;
@@ -240,7 +241,7 @@ function LookScan({ index, url, mobile, reducedMotion, onProgress }: StageProps 
     } else {
       const want = -offset * 0.45 + (reducedMotion ? 0 : Math.sin(state.clock.elapsedTime * 0.4 + index) * 0.15);
       g.rotation.y += (want - g.rotation.y) * k;
-      if (Math.abs(want - g.rotation.y) > 1e-3 && g.visible) wakeStage(300);
+      if (g.visible && (!reducedMotion || Math.abs(want - g.rotation.y) > 1e-3)) wakeStage(300);
     }
   });
 

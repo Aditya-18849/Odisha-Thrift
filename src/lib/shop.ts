@@ -77,5 +77,4 @@ export function wakeStage(ms = 1500) {
   stageClock.until = Math.max(stageClock.until, performance.now() + ms);
   stageClock.invalidate?.();
 }
-/** the idle turntable runs this long after the last interaction, then the model rests */
-export const AUTO_ROTATE_MS = 20000;
+
