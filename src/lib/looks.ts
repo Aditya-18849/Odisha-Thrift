@@ -1,6 +1,6 @@
 // Looks = full-outfit 3D scans (Gaussian splats). Pieces = the items in each look.
 // The three scans below are DEMO captures (Christoph Schindelar, CC BY 4.0) standing in until
-// Odisha Thrift's own scans arrive: replace `scan` with the shop's .spz files and update pieces.
+// Odisha Thrift's own scans arrive: bake them with scripts/bake-looks.mjs, change `scan` and update pieces.
 
 export type Piece = {
   id: string;
@@ -18,6 +18,7 @@ export type Look = {
   id: string;
   title: string;
   vibe: string;
+  /** a .look file with its -mid, -low and -side sizes beside it (scripts/bake-looks.mjs), or any .spz */
   scan: string;
   demo?: boolean;
   pieces: Piece[];
@@ -31,7 +32,7 @@ export const LOOKS: Look[] = [
     id: "night-shift",
     title: "Night Shift",
     vibe: "All-black zip hoodie over a boxy tee, relaxed cargos.",
-    scan: "/scans/casual_01.spz",
+    scan: "/scans/casual_01.look",
     demo: true,
     pieces: [
       { id: "zip-hoodie", name: "Sleeve-Print Zip Hoodie", kind: "Hoodie", price: 349, sizes: TOPS, blurb: "Heavy black zip hoodie with a white sleeve print and drawcords.", focus: { y: 1.3, span: 0.85 }, swatch: "#151515" },
@@ -44,7 +45,7 @@ export const LOOKS: Look[] = [
     id: "market-day",
     title: "Market Day",
     vibe: "Short-sleeve camp shirt, sling bag and dark baggy denim.",
-    scan: "/scans/casual_02.spz",
+    scan: "/scans/casual_02.look",
     demo: true,
     pieces: [
       { id: "camp-shirt", name: "Khaki Camp-Collar Shirt", kind: "Shirt", price: 299, sizes: TOPS, blurb: "Boxy short-sleeve shirt in a soft khaki weave.", focus: { y: 1.22, span: 0.7 }, swatch: "#9a8670" },
@@ -56,7 +57,7 @@ export const LOOKS: Look[] = [
     id: "monsoon",
     title: "Monsoon",
     vibe: "Two-tone rain shell, beanie and tough trail pants.",
-    scan: "/scans/outdoor_01.spz",
+    scan: "/scans/outdoor_01.look",
     demo: true,
     pieces: [
       { id: "rain-shell", name: "Two-Tone Rain Shell", kind: "Jacket", price: 349, sizes: TOPS, blurb: "Waterproof blue and navy shell with a full zip and hood.", focus: { y: 1.3, span: 0.85 }, swatch: "#2f6fb0" },

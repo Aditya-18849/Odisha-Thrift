@@ -5,12 +5,16 @@ import Image from "next/image";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { BRAND } from "@/lib/catalog";
 import { LOOKS, SCAN_CREDIT, formatPrice } from "@/lib/looks";
+import { fetchEarly, lookFile } from "@/lib/lookfiles";
 import { spinState, useShop, wakeStage } from "@/lib/shop";
 import { useShallow } from "zustand/react/shallow";
 import { BagDrawer, BagFly, BagIcon } from "./Bag";
 import Splash from "./Splash";
 
 const SplatStage = dynamic(() => import("./SplatStage"), { ssr: false, loading: () => null });
+
+// phones in portrait, and phones turned sideways (short + touch)
+const MOBILE = "(max-width: 800px), (max-height: 520px) and (orientation: landscape)";
 
 const noopSubscribe = () => () => {};
 let webglCache: boolean | undefined;
@@ -50,8 +54,7 @@ export default function ShopApp() {
   const look = LOOKS[lookIndex];
   const lit = useShop((s) => s.revealAt !== null);
   const piece = look.pieces.find((p) => p.id === pieceId);
-  // phones in portrait, and phones turned sideways (short + touch)
-  const mobile = useMedia("(max-width: 800px), (max-height: 520px) and (orientation: landscape)");
+  const mobile = useMedia(MOBILE);
   const reducedMotion = useMedia("(prefers-reduced-motion: reduce)");
   const mounted = useSyncExternalStore(noopSubscribe, () => true, () => false);
   const webgl = useSyncExternalStore(noopSubscribe, hasWebgl, () => true);
@@ -70,11 +73,16 @@ export default function ShopApp() {
     return () => io.disconnect();
   }, []);
 
+  // the first model downloads while the 3D engine is still loading
+  useEffect(() => {
+    if (hasWebgl()) fetchEarly(lookFile(LOOKS[useShop.getState().lookIndex].scan, "main", window.matchMedia(MOBILE).matches));
+  }, []);
+
   // start the 3D engine once the page has painted and the main thread is free
   useEffect(() => {
     const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number };
     if (w.requestIdleCallback) {
-      const id = w.requestIdleCallback(() => setStart3d(true), { timeout: 1200 });
+      const id = w.requestIdleCallback(() => setStart3d(true), { timeout: 400 });
       return () => window.cancelIdleCallback?.(id);
     }
     const t = setTimeout(() => setStart3d(true), 300);
@@ -83,7 +91,7 @@ export default function ShopApp() {
 
   // a new look faces the camera
   useEffect(() => {
-    Object.assign(spinState, { angle: 0, velocity: 0, lastInput: -1e9, wokeAt: performance.now() });
+    Object.assign(spinState, { angle: 0, velocity: 0, lastInput: -1e9, wokeAt: performance.now(), dir: 1, dragging: false });
     wakeStage(2500);
   }, [lookIndex]);
 
@@ -125,18 +133,33 @@ export default function ShopApp() {
     const dx = e.clientX - d.lastX;
     if (Math.abs(e.clientX - d.x) > 6) d.moved = true;
     if (d.moved) {
-      spinState.angle += dx * 0.011;
-      spinState.velocity = (dx * 0.011) / Math.max(0.008, (now - d.lastT) / 1000);
+      const turn = dx * 0.011, dt = Math.max(0.008, (now - d.lastT) / 1000);
+      spinState.dragging = true;
+      spinState.angle += turn;
+      // averaged, so one shaky pixel at the end can't throw the model the other way
+      spinState.velocity += (turn / dt - spinState.velocity) * (1 - Math.exp(-dt / 0.06));
       spinState.lastInput = now;
       wakeStage(1500);
     }
     d.lastX = e.clientX;
     d.lastT = now;
   };
+  /* let go: carry on the way the finger went, or stay put if it had stopped */
+  const release = (dx: number, still: number) => {
+    if (!spinState.dragging) return;
+    spinState.dragging = false;
+    const way = Math.abs(spinState.velocity) > 0.3 ? spinState.velocity : dx;
+    if (way) spinState.dir = Math.sign(way);
+    if (still > 90 || spinState.velocity * spinState.dir < 0) spinState.velocity = 0;
+    spinState.velocity = Math.max(-8, Math.min(8, spinState.velocity));
+    spinState.lastInput = performance.now();
+    wakeStage(1500);
+  };
   const onPointerUp = (e: React.PointerEvent) => {
     const d = drag.current;
     drag.current = null;
     if (!d) return;
+    release(e.clientX - d.x, performance.now() - d.lastT);
     // on touch screens a quick sideways flick changes the look (slow drags still rotate)
     const dx = e.clientX - d.x;
     const dt = performance.now() - d.t;
@@ -190,7 +213,7 @@ export default function ShopApp() {
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
           onPointerUp={onPointerUp}
-          onPointerCancel={() => (drag.current = null)}
+          onPointerCancel={() => { drag.current = null; release(0, 1e3); }}
           onKeyDown={onKey}
         >
           <div className="ot3-arch" aria-hidden />

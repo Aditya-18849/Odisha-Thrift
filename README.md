@@ -27,13 +27,15 @@ credited in the footer. Swap them for the shop's own:
 
 1. Dress a person or mannequin in a look and stand them on a plain floor in even light.
 2. Walk two slow circles around them (chest height, then lower) with **Scaniverse** (free), Polycam or KIRI Engine.
-3. Crop to the figure and export **.spz** (or .ply), under ~8 MB. Upright, feet at the origin, about 1.7-1.9 m tall.
-4. Convert a `.ply` with `node scripts/ply-to-spz.mjs` (edit the file list at the top).
-5. Put it in `public/scans/`, point the look's `scan` at it in `src/lib/looks.ts`, remove `demo: true`, and update the
+3. Crop to the figure and export **.spz** or **.ply**, the best quality offered. Upright, feet at the origin, about
+   1.7-1.9 m tall.
+4. Run `node scripts/bake-looks.mjs path/to/scan.ply`. It writes four small files to `public/scans/`: close up, normal,
+   phone and side. This is what keeps the site light, so don't skip it.
+5. Point the look's `scan` at the `.look` file in `src/lib/looks.ts`, remove `demo: true`, and update the
    pieces, prices and each piece's `focus` (height on the figure in metres + how much to show).
 6. Once no demo scans remain, remove the footer credit (`SCAN_CREDIT` in `page.tsx`).
 
-`scripts/pack-to-ply.mjs` only unpacks the demo files; `scan-src/` (git-ignored) holds their raw sources.
+The demo files were made with `scripts/pack-to-sog.mjs`, then `scripts/bake-looks.mjs`; `scan-src/` (git-ignored) holds their raw sources.
 
 ## To confirm with the owner before launch
 

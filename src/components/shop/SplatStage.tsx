@@ -1,11 +1,13 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { SparkRenderer, SplatMesh } from "@sparkjsdev/spark";
 import { LOOKS } from "@/lib/looks";
-import { spinState, stageClock, useShop, wakeStage } from "@/lib/shop";
+import { loadLook } from "@/lib/lookfile";
+import { lookFile, savesData } from "@/lib/lookfiles";
+import { driftStage, spinState, stageClock, useShop, wakeStage } from "@/lib/shop";
 import { eio, eo, lerp, seg } from "@/lib/motion";
 
 const FOV = 30;
@@ -23,12 +25,13 @@ export default function SplatStage(props: StageProps) {
     <Canvas
       className="ot3-canvas"
       frameloop={props.active ? "demand" : "never"}
-      dpr={props.mobile ? [1, 1.25] : [1, 1.75]}
+      dpr={props.mobile ? [1, 1.75] : [1, 1.5]}
       gl={{ antialias: false, alpha: true, powerPreference: "high-performance" }}
       camera={{ fov: FOV, position: [0, 1, 4.6], near: 0.05, far: 40 }}
     >
       <Spark />
       <Driver />
+      <Quality />
       <Rig mobile={props.mobile} />
       <Floor />
       {LOOKS.map((l, i) => (
@@ -38,15 +41,44 @@ export default function SplatStage(props: StageProps) {
   );
 }
 
+const sorter: { current: SparkRenderer | null } = { current: null };
+
 function Spark() {
   const { gl, scene } = useThree();
   useEffect(() => {
-    const s = new SparkRenderer({ renderer: gl });
+    // Spark's defaults are soft: these draw each point at its true size, with no added blur.
+    const s = new SparkRenderer({ renderer: gl, focalAdjustment: 2, blurAmount: 0, maxStdDev: 2.5, enableLod: false });
+    sorter.current = s;
     scene.add(s);
     return () => {
       scene.remove(s);
+      sorter.current = null;
     };
   }, [gl, scene]);
+  return null;
+}
+
+/** The same angle within half a turn either way. */
+const shortTurn = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+
+/* If the device can't keep up, step the resolution down. */
+function Quality() {
+  const setDpr = useThree((s) => s.setDpr);
+  const run = useRef({ last: 0, n: 0, late: 0, since: 0 });
+  useFrame(({ viewport }) => {
+    const r = run.current, now = performance.now(), gap = now - r.last;
+    r.last = now;
+    r.since ||= now;
+    // starting up, or coming back from a pause, says nothing about speed
+    if (now - r.since < 4000 || gap > 250) return;
+    if (gap > (now < stageClock.until ? 34 : 52)) r.late++;
+    if (++r.n < 60) return;
+    const slow = r.late > 30;
+    r.n = r.late = 0;
+    if (!slow || viewport.dpr <= 1) return;
+    r.since = now;
+    setDpr(Math.max(1, viewport.dpr * 0.75));
+  });
   return null;
 }
 
@@ -62,8 +94,15 @@ function Driver() {
       stageClock.invalidate = null;
     };
   }, [invalidate]);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(timer.current), []);
   useFrame(() => {
-    if (performance.now() < stageClock.until) invalidate();
+    const now = performance.now(), full = now < stageClock.until;
+    clearTimeout(timer.current);
+    if (full) invalidate();
+    else if (now < stageClock.driftUntil) timer.current = setTimeout(invalidate, 24); // about 30 a second
+    // putting the points in depth order is the costly part; a slow turn hardly changes it
+    if (sorter.current) sorter.current.minSortIntervalMs = full ? 0 : 150;
   });
   return null;
 }
@@ -125,7 +164,38 @@ function Floor() {
   );
 }
 
-/* One look: loads lazily (active first, neighbours after), glides between carousel slots. */
+/* One scan, fetched when `when` turns true. */
+function useScan(url: string, when: boolean, onProgress?: (part: number) => void) {
+  const [mesh, setMesh] = useState<SplatMesh | null>(null);
+  useEffect(() => {
+    if (!when) return;
+    const stop = new AbortController();
+    let made: SplatMesh | null = null;
+    (async () => {
+      const look = url.endsWith(".look") ? await loadLook(url, stop.signal, onProgress) : null;
+      const m = look // the encoding has to be given again: SplatMesh resets it, and the cloth turns see-through
+        ? new SplatMesh({ packedSplats: look, splatEncoding: look.splatEncoding })
+        : new SplatMesh({ url: new URL(url, window.location.href).href, onProgress: (e) => e.total && onProgress?.(e.loaded / e.total) });
+      made = m;
+      m.opacity = 0;
+      if (stop.signal.aborted) return m.dispose();
+      await m.initialized;
+      if (stop.signal.aborted) return;
+      setMesh(m);
+      onProgress?.(1);
+      wakeStage(1500);
+    })().catch(() => !stop.signal.aborted && onProgress?.(-1));
+    return () => {
+      stop.abort();
+      made?.dispose();
+      setMesh(null);
+    };
+  }, [url, when, onProgress]);
+  return mesh;
+}
+
+/* One look, in up to three sizes: a tiny one while it stands faintly at the side, the normal one in the middle,
+   and a finer one once a piece is opened close up. */
 function LookScan({ index, url, mobile, reducedMotion, onProgress }: StageProps & { index: number; url: string }) {
   const lookIndex = useShop((s) => s.lookIndex);
   const view = useShop((s) => s.view);
@@ -136,57 +206,48 @@ function LookScan({ index, url, mobile, reducedMotion, onProgress }: StageProps 
   if (offset < -n / 2) offset += n;
   const isActive = offset === 0;
 
-  // load the active look immediately, the others once it is in
+  // the active look loads at once; the others follow, so they are there when asked for
   const [load, setLoad] = useState(isActive);
   if (isActive && !load) setLoad(true);
+  const [loadSide, setLoadSide] = useState(false);
   useEffect(() => {
-    if (load) return;
-    // on phones the other looks are hidden, so fetch them late to save data and memory
-    const t = setTimeout(() => setLoad(true), mobile ? 8000 : 900);
-    return () => clearTimeout(t);
-  }, [load, mobile]);
+    const later = [
+      setTimeout(() => !mobile && setLoadSide(true), 900),
+      setTimeout(() => !savesData() && setLoad(true), mobile ? 8000 : 5000),
+    ];
+    return () => later.forEach(clearTimeout);
+  }, [mobile]);
 
-  const mesh = useMemo(() => {
-    if (!load) return null;
-    const m = new SplatMesh({
-      url: new URL(url, window.location.href).href,
-      onProgress: (e) => e.total && onProgress(index, e.loaded / e.total),
-    });
-    m.initialized.then(() => onProgress(index, 1)).catch(() => onProgress(index, -1));
-    m.opacity = 0;
-    return m;
-  }, [load, url, index, onProgress]);
-  const meshRef = useRef<SplatMesh | null>(null);
-  useEffect(() => {
-    meshRef.current = mesh;
-    return () => mesh?.dispose();
-  }, [mesh]);
+  const baked = url.endsWith(".look");
+  const report = useCallback((part: number) => onProgress(index, part), [index, onProgress]);
+  const mesh = useScan(lookFile(url, "main", mobile), load, report);
+  const side = useScan(lookFile(url, "side", mobile), baked && loadSide);
+  const [opened, setOpened] = useState(false);
+  if (isActive && view === "piece" && !opened) setOpened(true);
+  if (!isActive && opened) setOpened(false);
+  const close = useScan(lookFile(url, "close", mobile), baked && opened);
+  const opacity = useRef(0);
 
   const group = useRef<THREE.Group>(null);
   const pulse = useRef({ seen: addPulse, t: 1 });
   const ready = useRef(false);
+  const wasActive = useRef(isActive);
+  const turnIn = useRef(0);
   const readyAt = useRef(0);
   const revealAt = useShop((s) => s.revealAt);
 
+  const loaded = !!(mesh || side);
   useEffect(() => {
-    if (!mesh) return;
-    let alive = true;
-    mesh.initialized.then(() => {
-      if (!alive) return;
-      ready.current = true;
-      readyAt.current = performance.now();
-      wakeStage(4000);
-    });
-    return () => {
-      alive = false;
-    };
-  }, [mesh]);
+    ready.current = loaded;
+    if (!loaded) return;
+    readyAt.current = performance.now();
+    wakeStage(4000);
+  }, [loaded]);
 
   useFrame((state, rawDt) => {
     const dt = Math.min(rawDt, 1 / 20);
     const g = group.current;
-    const mesh = meshRef.current;
-    if (!g || !mesh) return;
+    if (!g || !loaded) return;
     const k = 1 - Math.exp(-dt * 5);
     const hide = view === "piece" ? !isActive : mobile && !isActive;
     const tx = offset * 1.25;
@@ -219,31 +280,49 @@ function LookScan({ index, url, mobile, reducedMotion, onProgress }: StageProps 
     g.position.y = (isActive ? ease * 0.55 : 0) - (1 - introMove) * 0.12;
 
     const targetOpacity = !ready.current || hide ? 0 : (isActive ? 1 : 0.07) * (1 - ease) ** 3 * introOpacity;
-    mesh.opacity += (targetOpacity - mesh.opacity) * (p < 1 || intro < 1 ? 1 : k);
+    opacity.current += (targetOpacity - opacity.current) * (p < 1 || intro < 1 ? 1 : k);
     const settling =
       (revealAt !== null && ready.current && intro < 1) || p < 1 ||
-      Math.abs(tx - g.position.x) > 1e-3 || Math.abs(targetOpacity - mesh.opacity) > 2e-3;
+      Math.abs(tx - g.position.x) > 1e-3 || Math.abs(targetOpacity - opacity.current) > 2e-3;
     if (settling) wakeStage(400);
-    g.visible = mesh.opacity > 0.01;
+    g.visible = opacity.current > 0.01;
+    const full = !!mesh && (!side || isActive || opacity.current > 0.15);
+    const near = full && !!close && view === "piece";
+    for (const [m, on] of [[mesh, full && !near], [close, near], [side, !full]] as const) {
+      if (!m) continue;
+      m.visible = on;
+      if (on) m.opacity = opacity.current;
+    }
 
     // rotation: user spin on the active look, idle sway otherwise
     const sp = spinState;
     if (isActive) {
-      const now = performance.now();
-      const idle = now - sp.lastInput > 2500;
-      // the turntable never stops (it pauses only while the user is dragging, or with reduced motion)
-      const turntable = idle && !reducedMotion;
-      sp.velocity *= Math.exp(-dt * 3);
-      sp.angle += sp.velocity * dt;
-      if (turntable) sp.angle += dt * 0.25;
-      if (turntable || Math.abs(sp.velocity) > 0.01) wakeStage(300);
-      g.rotation.y = sp.angle - (1 - introMove) * 0.9; // turns to face you as it appears
+      if (!wasActive.current) {
+        // coming in from the side: carry on from the way it already faces, by the short way round
+        wasActive.current = true;
+        turnIn.current = shortTurn(g.rotation.y);
+      }
+      turnIn.current *= Math.exp(-dt * 5);
+      // the turntable never stops: a push slows into it, always in the direction last dragged
+      if (!sp.dragging) {
+        const cruise = reducedMotion ? 0 : 0.25 * sp.dir;
+        sp.velocity = cruise + (sp.velocity - cruise) * Math.exp(-dt * 3);
+        sp.angle += sp.velocity * dt;
+        if (Math.abs(sp.velocity - cruise) > 0.05 || Math.abs(turnIn.current) > 0.01) wakeStage(100);
+        else if (cruise) driftStage();
+      }
+      g.rotation.y = sp.angle + turnIn.current - (1 - introMove) * 0.9; // turns to face you as it appears
     } else {
       const want = -offset * 0.45 + (reducedMotion ? 0 : Math.sin(state.clock.elapsedTime * 0.4 + index) * 0.15);
+      if (wasActive.current) {
+        // drop whole turns, so it doesn't unwind on its way out
+        wasActive.current = false;
+        g.rotation.y = want + shortTurn(g.rotation.y - want);
+      }
       g.rotation.y += (want - g.rotation.y) * k;
-      if (g.visible && (!reducedMotion || Math.abs(want - g.rotation.y) > 1e-3)) wakeStage(300);
+      if (g.visible && (!reducedMotion || Math.abs(want - g.rotation.y) > 1e-3)) driftStage();
     }
   });
 
-  return <group ref={group}>{mesh && <primitive object={mesh} />}</group>;
+  return <group ref={group}>{mesh && <primitive object={mesh} />}{close && <primitive object={close} />}{side && <primitive object={side} />}</group>;
 }

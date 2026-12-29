@@ -69,12 +69,21 @@ export const useShop = create<ShopState>()(
 );
 
 /** Rotation of the active look. Written by pointer handlers, read every frame by the 3D stage. */
-export const spinState = { angle: 0, velocity: 0, lastInput: -1e9, wokeAt: 0 };
+export const spinState = {
+  angle: 0, velocity: 0, lastInput: -1e9, wokeAt: 0,
+  /** which way the turntable goes: the way it was last dragged (1 = right, -1 = left) */
+  dir: 1,
+  dragging: false,
+};
 
 /** The 3D view only draws while something moves. Anything that starts motion calls wakeStage(). */
-export const stageClock = { until: 0, invalidate: null as null | (() => void) };
+export const stageClock = { until: 0, driftUntil: 0, invalidate: null as null | (() => void) };
 export function wakeStage(ms = 1500) {
   stageClock.until = Math.max(stageClock.until, performance.now() + ms);
   stageClock.invalidate?.();
+}
+/** Slow movement nobody is steering (the turntable): keeps drawing, at half the frames. */
+export function driftStage(ms = 300) {
+  stageClock.driftUntil = Math.max(stageClock.driftUntil, performance.now() + ms);
 }
 
