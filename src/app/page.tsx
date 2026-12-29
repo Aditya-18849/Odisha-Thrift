@@ -3,7 +3,7 @@ import ShopApp from "@/components/shop/ShopApp";
 import PiecesGrid from "@/components/shop/PiecesGrid";
 import TiltCard from "@/components/TiltCard";
 import { BRAND, DROPS } from "@/lib/catalog";
-import { ALL_PIECES, SCAN_CREDIT, formatPrice } from "@/lib/looks";
+import { ALL_PIECES, PHOTO_CREDIT, SCAN_CREDIT, formatPrice } from "@/lib/looks";
 import { SITE_URL } from "@/lib/site";
 
 const STORE_LD = {
@@ -73,7 +73,7 @@ export default function Home() {
           <div className="ot-section-head">
             <p className="ot-eyebrow">Every piece in 3D</p>
             <h2 id="pieces-title">Pieces</h2>
-            <p className="ot-section-note">Tap any piece to see it up close on the model.</p>
+            <p className="ot-section-note">Tap any piece to see it up close on the model. Photos are demos for now.</p>
           </div>
           <PiecesGrid />
         </section>
@@ -226,6 +226,7 @@ export default function Home() {
           <span>Unisex streetwear · Thrifted &amp; surplus · Balasore, Odisha</span>
           <span>Life isn&rsquo;t perfect but your outfit can be.</span>
           <a href={SCAN_CREDIT.href} target="_blank" rel="noopener">{SCAN_CREDIT.text}</a>
+          <a href={PHOTO_CREDIT.href} target="_blank" rel="noopener">{PHOTO_CREDIT.text}</a>
         </div>
       </footer>
     </>

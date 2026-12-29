@@ -74,4 +74,11 @@ export const SCAN_CREDIT = {
   href: "https://superspl.at/user/schindelar3d",
 };
 
+/** The photo on each piece card is public/pieces/<piece id>.webp (4:5). These are demo photos, free to use under the
+    Unsplash License, cropped to the clothes; replace each file with the shop's own photo of the piece.
+    Sources, unsplash.com/photos/<id>: zip-hoodie yFwEQMYRF_0, boxy-tee iiqg2xbmvk0, tan-cargo joLi8vrlPG8,
+    work-boots 8cT5ja0P_N4, camp-shirt AiPFSYTZmgM, sling-bag s6M63HPGb5E, dark-denim mDNnBckB6Gk,
+    rain-shell MiAX_a8Qtns, beanie MNzyXXfnnCg, trail-pants DpW3H5rhCsA */
+export const PHOTO_CREDIT = { text: "Demo piece photos from Unsplash", href: "https://unsplash.com/license" };
+
 export const formatPrice = (n: number) => `₹${n.toLocaleString("en-IN")}`;
