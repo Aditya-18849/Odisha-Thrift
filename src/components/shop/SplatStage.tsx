@@ -32,6 +32,7 @@ export default function SplatStage(props: StageProps) {
       <Spark />
       <Driver />
       <Quality />
+      <Retired />
       <Rig mobile={props.mobile} />
       <Floor />
       {LOOKS.map((l, i) => (
@@ -164,6 +165,28 @@ function Floor() {
   );
 }
 
+/* Models taken off the stage. The renderer works a few frames behind (it sorts in the background), and freeing a
+   model it still holds stops it for good. So they are freed only after enough new frames without them. */
+const leaving: { mesh: SplatMesh; frames: number; since: number }[] = [];
+function retire(mesh: SplatMesh) {
+  mesh.visible = false;
+  leaving.push({ mesh, frames: 0, since: performance.now() });
+  wakeStage(1500);
+}
+function Retired() {
+  useFrame(() => {
+    const now = performance.now();
+    for (let i = leaving.length - 1; i >= 0; i--) {
+      const l = leaving[i];
+      if (++l.frames > 20 && now - l.since > 1000) {
+        leaving.splice(i, 1);
+        l.mesh.dispose();
+      }
+    }
+  });
+  return null;
+}
+
 /* One scan, fetched when `when` turns true. */
 function useScan(url: string, when: boolean, onProgress?: (part: number) => void) {
   const [mesh, setMesh] = useState<SplatMesh | null>(null);
@@ -176,9 +199,9 @@ function useScan(url: string, when: boolean, onProgress?: (part: number) => void
       const m = look // the encoding has to be given again: SplatMesh resets it, and the cloth turns see-through
         ? new SplatMesh({ packedSplats: look, splatEncoding: look.splatEncoding })
         : new SplatMesh({ url: new URL(url, window.location.href).href, onProgress: (e) => e.total && onProgress?.(e.loaded / e.total) });
-      made = m;
       m.opacity = 0;
-      if (stop.signal.aborted) return m.dispose();
+      if (stop.signal.aborted) return m.dispose(); // never shown
+      made = m;
       await m.initialized;
       if (stop.signal.aborted) return;
       setMesh(m);
@@ -187,7 +210,7 @@ function useScan(url: string, when: boolean, onProgress?: (part: number) => void
     })().catch(() => !stop.signal.aborted && onProgress?.(-1));
     return () => {
       stop.abort();
-      made?.dispose();
+      if (made) retire(made);
       setMesh(null);
     };
   }, [url, when, onProgress]);
@@ -324,5 +347,5 @@ function LookScan({ index, url, mobile, reducedMotion, onProgress }: StageProps 
     }
   });
 
-  return <group ref={group}>{mesh && <primitive object={mesh} />}{close && <primitive object={close} />}{side && <primitive object={side} />}</group>;
+  return <group ref={group}>{mesh && <primitive object={mesh} dispose={null} />}{close && <primitive object={close} dispose={null} />}{side && <primitive object={side} dispose={null} />}</group>;
 }
